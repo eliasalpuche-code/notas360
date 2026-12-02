@@ -1,6 +1,6 @@
 // Guarda la app en el dispositivo para que abra sin internet.
 // Cambia VERSION cada vez que publiques cambios para que los celulares se actualicen.
-const VERSION = 'mf360-v1.3.0';
+const VERSION = 'mf360-v1.3.1';
 const ARCHIVOS = [
   './', './index.html', './styles.css', './manifest.webmanifest',
   './js/app.js', './js/db.js', './js/ledger.js', './js/ui.js', './js/seguridad.js', './js/sync.js',

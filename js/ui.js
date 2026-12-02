@@ -9,11 +9,14 @@ export function esc(s) {
   return String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 }
 
-const fmtMXN = new Intl.NumberFormat('es-MX', { style: 'currency', currency: 'MXN', minimumFractionDigits: 0, maximumFractionDigits: 2 });
+const fmtEntero = new Intl.NumberFormat('es-MX', { style: 'currency', currency: 'MXN', minimumFractionDigits: 0, maximumFractionDigits: 0 });
+const fmtCentavos = new Intl.NumberFormat('es-MX', { style: 'currency', currency: 'MXN', minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
+// Miles con coma y centavos con punto; los centavos se muestran solo si los hay ($4,500 / $4,500.50).
 export function money(n, { signo = false } = {}) {
-  const v = Number(n) || 0;
-  const s = fmtMXN.format(Math.abs(v));
+  const v = Math.round((Number(n) || 0) * 100) / 100;
+  const a = Math.abs(v);
+  const s = (Number.isInteger(a) ? fmtEntero : fmtCentavos).format(a);
   if (v < 0) return '−' + s;
   if (signo && v > 0) return '+' + s;
   return s;
@@ -126,4 +129,35 @@ export function descargar(nombre, contenido, tipo) {
   a.href = url; a.download = nombre;
   document.body.appendChild(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+// ---------------------------------------------------------------- Campos de dinero
+// Miles con coma y centavos con punto: "4500.5" -> "4,500.5" al escribir y "4,500.50" al salir.
+export function formatoDinero(txt, completo = false) {
+  let t = String(txt ?? '');
+  const neg = /^\s*[-−]/.test(t);
+  t = t.replace(/[^0-9.]/g, '');
+  const p = t.indexOf('.');
+  let ent = p >= 0 ? t.slice(0, p) : t;
+  let dec = p >= 0 ? t.slice(p + 1).replace(/\./g, '').slice(0, 2) : null;
+  ent = ent.replace(/^0+(?=\d)/, '');
+  if (!ent && dec !== null) ent = '0';
+  if (!ent && dec === null) return neg ? '-' : '';
+  const miles = ent.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+  if (completo) dec = (dec || '').padEnd(2, '0');
+  return (neg ? '-' : '') + miles + (dec !== null ? '.' + dec : '');
+}
+
+// Reescribe el campo conservando la posición del cursor (cuenta dígitos antes del cursor).
+export function formatearCampo(input, completo = false) {
+  const v = input.value;
+  const pos = input.selectionStart ?? v.length;
+  const antes = v.slice(0, pos).replace(/[^0-9.]/g, '').length;
+  const nuevo = formatoDinero(v, completo);
+  if (nuevo === v) return;
+  input.value = nuevo;
+  if (completo || document.activeElement !== input) return;
+  let n = 0, i = 0;
+  while (i < nuevo.length && n < antes) { if (/[0-9.]/.test(nuevo[i])) n++; i++; }
+  try { input.setSelectionRange(i, i); } catch (e) { /* algunos tipos no lo permiten */ }
 }

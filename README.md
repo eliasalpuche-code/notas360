@@ -104,7 +104,7 @@ Abre http://localhost:8080 en Chrome o Edge. (Abrir `index.html` con doble clic 
 - **Windows (Edge o Chrome):** icono de instalar en la barra de direcciones.
 
 ## Al publicar cambios
-Sube la versión de `VERSION` en `sw.js` (ahora `mf360-v1.3.0`; por ejemplo a `mf360-v1.3.1`) para que los dispositivos descarguen la nueva versión.
+Sube la versión de `VERSION` en `sw.js` (ahora `mf360-v1.3.1`; por ejemplo a `mf360-v1.3.2`) para que los dispositivos descarguen la nueva versión.
 
 ## Si ya tenías una fase anterior instalada
 Sube estos archivos encima de los anteriores en tu repositorio. Tus datos se conservan: la base de datos se

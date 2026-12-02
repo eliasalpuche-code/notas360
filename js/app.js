@@ -2,7 +2,7 @@ import { db } from './db.js';
 import * as Sg from './seguridad.js';
 import * as Sy from './sync.js';
 import * as L from './ledger.js';
-import { $, esc, money, parseImporte, hoy, fechaCorta, fechaLarga, mesNombre, diasHasta, hoyLargo, icon, toast, hoja, cerrarHoja, confirmar, descargar } from './ui.js';
+import { $, esc, money, parseImporte, formatoDinero, formatearCampo, hoy, fechaCorta, fechaLarga, mesNombre, diasHasta, hoyLargo, icon, toast, hoja, cerrarHoja, confirmar, descargar } from './ui.js';
 
 // ---------------------------------------------------------------- Estado
 const S = {
@@ -426,7 +426,7 @@ function iniciarDraft(r) {
     const m = S.movs.find((x) => x.id === r.id);
     if (!m) { S.draft = null; return; }
     const hijo = S.movs.find((x) => x.vinculoId === m.id);
-    S.draft = { ...m, importe: String(m.importe), pagadoEnId: hijo ? hijo.destinoId : '' };
+    S.draft = { ...m, importe: formatoDinero(String(m.importe), true), pagadoEnId: hijo ? hijo.destinoId : '' };
     return;
   }
   const tipo = L.TIPOS[r.q.get('tipo')] ? r.q.get('tipo') : 'gasto';
@@ -478,7 +478,7 @@ function vRegistrar(r) {
   <h1 style="margin:-6px 0 0;font-size:22px;font-weight:600">${editando ? 'Editar movimiento' : 'Nuevo movimiento'}</h1>
   <form class="form" data-form="mov" novalidate>
     <div class="importe"><label for="f-importe" class="etq">Importe</label>
-      <input id="f-importe" name="importe" inputmode="decimal" autocomplete="off" placeholder="$0" value="${esc(d.importe)}" ${editando ? '' : 'autofocus'}></div>
+      <input id="f-importe" name="importe" inputmode="decimal" autocomplete="off" placeholder="0.00" data-dinero value="${esc(d.importe)}" ${editando ? '' : 'autofocus'}></div>
 
     <fieldset style="border:0;margin:0;padding:0"><legend class="etq" style="padding:0;margin-bottom:8px;font-weight:600;color:var(--tinta)">Tipo de movimiento</legend>
       <div class="tipos">${L.ORDEN_TIPOS.map((k) => `<button type="button" data-act="tipo" data-v="${k}" class="${d.tipo === k ? 'on' : ''}" aria-pressed="${d.tipo === k}">${esc(L.TIPOS[k].label)}</button>`).join('')}</div>
@@ -637,17 +637,17 @@ function vCuentaForm(r) {
     <label class="campo">Nombre<input name="nombre" value="${esc(c ? c.nombre : '')}" placeholder="${credito ? 'Ej. BBVA Azul' : formal ? 'Ej. Crédito del auto' : 'Ej. BBVA nómina'}" required autocomplete="off" ${c ? '' : 'autofocus'}></label>
     <label class="campo">Institución (opcional)<input name="institucion" value="${esc(c ? c.institucion : '')}" placeholder="Ej. BBVA" autocomplete="off"></label>
     <div class="grid2">
-      <label class="campo">${credito ? 'Deuda actual de la tarjeta' : formal ? 'Lo que debes hoy' : 'Saldo actual'}<input name="saldoInicial" inputmode="decimal" value="${esc(saldoIni === '' ? '' : String(saldoIni))}" placeholder="$0" autocomplete="off"></label>
+      <label class="campo">${credito ? 'Deuda actual de la tarjeta' : formal ? 'Lo que debes hoy' : 'Saldo actual'}<input name="saldoInicial" inputmode="decimal" data-dinero value="${esc(saldoIni === '' ? '' : formatoDinero(String(saldoIni), true))}" placeholder="$0" autocomplete="off"></label>
       <label class="campo">A la fecha<input type="date" name="fechaSaldoInicial" value="${esc(c ? c.fechaSaldoInicial : hoy())}"></label>
     </div>
     ${credito ? `<div class="grid2">
-      <label class="campo">Límite de crédito<input name="limite" inputmode="decimal" value="${esc(c && c.limite ? String(c.limite) : '')}" placeholder="$0" autocomplete="off"></label>
+      <label class="campo">Límite de crédito<input name="limite" inputmode="decimal" data-dinero value="${esc(c && c.limite ? formatoDinero(String(c.limite), true) : '')}" placeholder="0.00" autocomplete="off"></label>
       <label class="campo">Día de corte<input name="diaCorte" inputmode="numeric" value="${esc(c && c.diaCorte ? String(c.diaCorte) : '')}" placeholder="Ej. 28" autocomplete="off"></label>
       <label class="campo">Días para pagar después del corte<input name="diasPago" inputmode="numeric" value="${esc(c && c.diasPago ? String(c.diasPago) : '20')}" autocomplete="off"></label>
     </div>${avisosHtml}
     <label class="check"><input type="checkbox" name="avisoCorte" ${!c || c.avisoCorte !== false ? 'checked' : ''}>Aviso el día de corte</label>` : ''}
     ${formal ? `<div class="grid2">
-      <label class="campo">Mensualidad<input name="mensualidad" inputmode="decimal" value="${esc(c && c.mensualidad ? String(c.mensualidad) : '')}" placeholder="$0" autocomplete="off"></label>
+      <label class="campo">Mensualidad<input name="mensualidad" inputmode="decimal" data-dinero value="${esc(c && c.mensualidad ? formatoDinero(String(c.mensualidad), true) : '')}" placeholder="0.00" autocomplete="off"></label>
       <label class="campo">Día de pago<input name="diaPago" inputmode="numeric" value="${esc(c && c.diaPago ? String(c.diaPago) : '')}" placeholder="Ej. 5" autocomplete="off"></label>
     </div>${avisosHtml}` : ''}
     <label class="campo">Moneda<select name="moneda"><option ${!c || c.moneda === 'MXN' ? 'selected' : ''}>MXN</option><option ${c && c.moneda === 'USD' ? 'selected' : ''}>USD</option></select></label>
@@ -920,7 +920,7 @@ function vRecordatorioForm(r) {
     <label class="campo">¿Qué es?<input name="titulo" value="${esc(rec ? rec.titulo : '')}" placeholder="Ej. Renta, Internet, cobrarle a Diego" required autocomplete="off" ${rec ? '' : 'autofocus'}></label>
     <div class="grid2">
       <label class="campo">Tipo<select name="tipo"><option value="pago" ${!rec || rec.tipo !== 'cobro' ? 'selected' : ''}>Pago</option><option value="cobro" ${rec && rec.tipo === 'cobro' ? 'selected' : ''}>Cobro</option></select></label>
-      <label class="campo">Importe (opcional)<input name="importe" inputmode="decimal" value="${esc(rec && rec.importe ? String(rec.importe) : '')}" placeholder="$0" autocomplete="off"></label>
+      <label class="campo">Importe (opcional)<input name="importe" inputmode="decimal" data-dinero value="${esc(rec && rec.importe ? formatoDinero(String(rec.importe), true) : '')}" placeholder="0.00" autocomplete="off"></label>
       <label class="campo">Fecha<input type="date" name="fecha" value="${esc(rec ? rec.fecha : hoy())}"></label>
       <label class="campo">Se repite<select name="repetir"><option value="no">Una sola vez</option><option value="mensual" ${rec && rec.repetir === 'mensual' ? 'selected' : ''}>Cada mes</option></select></label>
     </div>
@@ -1604,6 +1604,7 @@ document.addEventListener('submit', async (e) => {
 });
 
 document.addEventListener('input', (e) => {
+  if (e.target.matches && e.target.matches('input[data-dinero]')) formatearCampo(e.target);
   if (e.target.id === 'q') { S.q = e.target.value; $('#lista').innerHTML = listaMovs(filtrar()); return; }
   const form = e.target.closest('form[data-form="mov"]');
   if (form && e.target.tagName !== 'SELECT') { leerForm(form); $('#f-preview').innerHTML = previewHtml(); }
@@ -1636,6 +1637,12 @@ document.addEventListener('change', (e) => {
 });
 
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape') cerrarHoja(); });
+document.addEventListener('focusout', (e) => {
+  if (!e.target.matches || !e.target.matches('input[data-dinero]') || !e.target.value) return;
+  formatearCampo(e.target, true);
+  const form = e.target.closest('form[data-form="mov"]');
+  if (form && S.draft) { leerForm(form); const pv = $('#f-preview'); if (pv) pv.innerHTML = previewHtml(); }
+});
 window.addEventListener('hashchange', () => { cerrarHoja(); render(); });
 
 // Al salir de la app se oculta el contenido; al volver se bloquea según el tiempo elegido.
